@@ -144,7 +144,9 @@ against a stub game; `tools/world.lua` is the stub).
 
 ## Installing
 
-Copy the `src` folder into the game's `Interface/AddOns` folder and name the copy `Almanac`.
+For the Forever client (interface 16001). Download `Almanac-<version>.zip` from the
+[latest release](https://github.com/csfh/almanac/releases/latest) and unzip it into the game's `Interface/AddOns` folder (the zip
+holds the `Almanac` folder). Or, from a checkout, copy `src` into `Interface/AddOns` and name the copy `Almanac`.
 
 ## Licence
 
