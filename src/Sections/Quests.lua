@@ -2,7 +2,9 @@
 --
 -- Zones whose header is collapsed hide their quests from the API. When the game offers a way to expand headers we
 -- expand them for the moment of reading and collapse them again afterwards; when it does not, `hiddenByCollapse` says
--- how many quests could not be read.
+-- how many quests could not be read. At logout (Almanac.loggingOut, see Core.lua) the headers are left alone: the
+-- quests of a collapsed zone are counted in hiddenByCollapse and not read, and the section is marked partial, so the
+-- logout snapshot takes it from the previous one instead.
 
 local _, Almanac = ...
 local call = Almanac.call
@@ -29,7 +31,7 @@ Almanac.RegisterSection("quests", function()
     -- expand collapsed zone headers (bottom up, so the indexes above stay put), remembering which they were
     local expand, collapse = headerFunctions()
     local collapsed = {}
-    if expand and collapse then
+    if expand and collapse and not Almanac.loggingOut then
         local _, count = entries()
         for index = count, 1, -1 do
             local info = call("C_QuestLog.GetInfo", index)
@@ -46,6 +48,7 @@ Almanac.RegisterSection("quests", function()
         local total = select(2, call("C_QuestLog.GetNumQuestLogEntries"))
         for _, info in ipairs(list) do
             if info.isHeader then
+                if Almanac.loggingOut and info.isCollapsed then Almanac.MarkPartial("quests") end
                 header = info.title
             else
                 local id = info.questID

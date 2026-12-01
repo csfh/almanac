@@ -33,16 +33,26 @@ local README = "Almanac snapshots of a World of Warcraft character, for agents a
 -- Saved variables
 --------------------------------------------------------------------------------
 
-local function database()
+-- Upgrades of an older saved layout, in order: migrations[n] takes a file saved at schema n - 1 up to schema n.
+-- None yet: schema 1 is the first.
+local migrations = {}
+
+-- The saved table, with its defaults filled in and any upgrades run. Minimap.lua and the snapshots both start here.
+function Almanac.Database()
     AlmanacDB = type(AlmanacDB) == "table" and AlmanacDB or {}
     local db = AlmanacDB
-    db.schema = SCHEMA
+    local stored = type(db.schema) == "number" and db.schema or 0 -- the schema the file was saved with, before it is overwritten
     db._readme = README
     db.characters = type(db.characters) == "table" and db.characters or {}
     db.settings = type(db.settings) == "table" and db.settings or {}
     if type(db.settings.maxSnapshots) ~= "number" or db.settings.maxSnapshots < 1 then db.settings.maxSnapshots = DEFAULT_KEEP end
+    for version = stored + 1, SCHEMA do
+        if migrations[version] then migrations[version](db) end
+    end
+    db.schema = SCHEMA
     return db
 end
+local database = Almanac.Database
 
 local function character(db, key)
     local char = db.characters[key]
@@ -88,6 +98,16 @@ end
 
 local sessionId
 
+-- Failures this session, by key (a section's name, a callback's number, "logout snapshot"): the last error text. Kept only
+-- in memory, never saved. The first failure of a key is printed in chat, except at logout, where the UI is going away.
+local sessionErrors = {}
+
+local function report(key, err, quiet)
+    local known = sessionErrors[key] ~= nil
+    sessionErrors[key] = tostring(err)
+    if not known and not quiet then print("Almanac: " .. key .. " could not be read: " .. tostring(err)) end
+end
+
 local function gameInfo()
     local version, build, buildDate, interface = GetBuildInfo()
     return {
@@ -105,6 +125,13 @@ local function prune(db, char)
         local old = table.remove(char.order, 1)
         if old ~= char.latest then char.snapshots[old] = nil end
     end
+end
+
+-- A section calls this when it could not read all of its rows (at logout, a collapsed header it may not open). The
+-- logout snapshot then takes that section from the one before, whole, rather than keeping a gap the viewer would show.
+local partial = {}
+function Almanac.MarkPartial(name)
+    if Almanac.loggingOut then partial[name] = true end
 end
 
 -- Takes a snapshot now. Returns its id. `trigger` is recorded in it ("login", "reload", "world" or "manual").
@@ -133,6 +160,7 @@ function Almanac.Snapshot(trigger)
         errors = {},
     }
 
+    partial = {}
     local started = debugprofilestop and debugprofilestop() or 0
     for _, section in ipairs(sections) do
         local ok, result = pcall(section.collect, char.caches)
@@ -143,8 +171,20 @@ function Almanac.Snapshot(trigger)
             end
         else
             snapshot.errors[section.name] = tostring(result)
+            report(section.name, result, trigger == "logout")
         end
     end
+    -- Sections that could not read everything (see MarkPartial) are taken whole from the previous snapshot, if it has them.
+    local before = lookup(db, key, char.latest)
+    for name in pairs(partial) do
+        local old = before and before.data and before.data[name]
+        if old ~= nil then
+            snapshot.data[name] = Almanac.sanitize(old)
+            snapshot.carriedForward = snapshot.carriedForward or {}
+            snapshot.carriedForward[#snapshot.carriedForward + 1] = name
+        end
+    end
+    if snapshot.carriedForward then table.sort(snapshot.carriedForward) end
     snapshot.elapsedMs = debugprofilestop and math.floor((debugprofilestop() - started) + 0.5) or nil
     if next(snapshot.errors) == nil then snapshot.errors = nil end
 
@@ -162,7 +202,10 @@ function Almanac.Snapshot(trigger)
     db.latest = { id = id, character = key, time = epoch, utc = snapshot.utc, localTime = snapshot.localTime }
     prune(db, char)
 
-    for _, fn in ipairs(callbacks) do pcall(fn, snapshot, key) end
+    for index, fn in ipairs(callbacks) do
+        local ok, err = pcall(fn, snapshot, key)
+        if not ok then report("snapshot callback " .. index, err, trigger == "logout") end
+    end
     return id
 end
 
@@ -222,13 +265,25 @@ frame:SetScript("OnEvent", function(_, event, a, b)
     if event == "PLAYER_ENTERING_WORLD" then
         if started then return end -- only the first world load of the session: zoning is not news
         started = true
+        frame:UnregisterEvent("PLAYER_ENTERING_WORLD") -- nothing else needs it from here on
         sessionId = Almanac.hash(Almanac.characterKey() .. "|" .. time() .. "|" .. (GetTime and GetTime() or 0))
         local trigger = a and "login" or (b and "reload" or "world")
         C_Timer.After(DELAY, function() Almanac.Snapshot(trigger) end)
     elseif event == "PLAYER_LOGOUT" then
         -- Saved variables are written right after this event. Skipped if the world never loaded, and if the client
         -- has already torn the player down: max health 0 is that shell, and recording it would replace the session.
-        if started and not playerTornDown() then pcall(Almanac.Snapshot, "logout") end
+        -- Almanac.loggingOut is true for this snapshot only. Sections read it and leave the game's collapsed headers alone
+        -- (expanding and collapsing them touches the UI as it goes away). So a logout snapshot cannot read the quests,
+        -- reputations or currencies under a header that is collapsed right now: quests show as hiddenByCollapse, and
+        -- the other two are simply missing. The snapshot from login or the last /reload still holds those rows, if this
+        -- session took one and prune has not dropped it yet (maxSnapshots = 1 drops it at once); a logout within DELAY
+        -- seconds of the world loading has none. Readers should fall back to an earlier snapshot for them.
+        if started and not playerTornDown() then
+            Almanac.loggingOut = true
+            local ok, err = pcall(Almanac.Snapshot, "logout")
+            Almanac.loggingOut = false
+            if not ok then report("logout snapshot", err, true) end
+        end
     elseif event == "TIME_PLAYED_MSG" then
         -- Whenever the player types /played: remember it (asking for it ourselves would print to chat).
         local db = database()

@@ -83,6 +83,11 @@ function W.boot(config, addon)
         GetLatest = function() return config.snapshot end,
         characterKey = function() return "Tester-Realm" end,
         Characters = function() return config.characters or { "Tester-Realm" } end,
+        Database = function()
+            env.AlmanacDB = type(env.AlmanacDB) == "table" and env.AlmanacDB or {}
+            env.AlmanacDB.settings = type(env.AlmanacDB.settings) == "table" and env.AlmanacDB.settings or {}
+            return env.AlmanacDB
+        end,
         OnSnapshot = function(fn) callbacks[#callbacks + 1] = fn end,
     }
 

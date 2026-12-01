@@ -7,8 +7,12 @@ local call = Almanac.call
 local function readAuras(filter)
     local list, hidden = {}, false
     local now = GetTime and GetTime() or 0
+    local read = Almanac.api("C_UnitAuras.GetAuraDataByIndex")
     for index = 1, 80 do
-        local aura = call("C_UnitAuras.GetAuraDataByIndex", "player", index, filter)
+        -- not through Almanac.call: it answers nothing both for "no more auras" and for the error the game raises while
+        -- auras are secret, and a list cut short by that must say so (`restricted`)
+        local ok, aura = pcall(read, "player", index, filter)
+        if not ok then hidden = true; break end
         if aura == nil then break end
         if type(aura) == "table" and not Almanac.isSecret(aura) then
             local copy = Almanac.sanitize(aura)

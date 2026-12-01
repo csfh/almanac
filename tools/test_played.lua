@@ -19,6 +19,7 @@ local function loadAlmanac(savedVariables)
     CreateFrame = function()
         return {
             RegisterEvent = function() end,
+            UnregisterEvent = function() end,
             SetScript = function(_, _, handler) onEvent = handler end,
         }
     end

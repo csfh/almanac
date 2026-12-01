@@ -20,13 +20,12 @@ local ID = "Almanac" -- what Brassware calls this button
 local button
 local grouped -- true once Brassware holds the button instead (join, below)
 
--- Beside Core.lua's own setting (maxSnapshots), in the table the snapshots are saved in. Core.lua fills in the rest of
--- AlmanacDB when it takes a snapshot; this only makes sure the tables it needs are there.
+-- Beside Core.lua's own setting (maxSnapshots), in the table the snapshots are saved in. Almanac.Database (Core.lua)
+-- makes sure the tables are there; this only adds the one it needs.
 local function db()
-    AlmanacDB = type(AlmanacDB) == "table" and AlmanacDB or {}
-    AlmanacDB.settings = type(AlmanacDB.settings) == "table" and AlmanacDB.settings or {}
-    AlmanacDB.settings.minimap = type(AlmanacDB.settings.minimap) == "table" and AlmanacDB.settings.minimap or {}
-    return AlmanacDB.settings.minimap
+    local settings = Almanac.Database().settings
+    settings.minimap = type(settings.minimap) == "table" and settings.minimap or {}
+    return settings.minimap
 end
 
 local function place()
@@ -170,7 +169,13 @@ SlashCmdList.ALMANAC = function(message)
         local show = not ui.isMinimapButtonShown()
         ui.setMinimapButtonShown(show)
         print("Almanac: the minimap button is " .. (show and "shown" or "hidden") .. ".")
-    else
+    elseif word == "help" then
+        print("Almanac: /almanac opens the viewer.")
+        print("Almanac: /almanac minimap shows or hides the minimap button.")
+        print("Almanac: /almanac help lists these commands.")
+    elseif word == "" then
         ui.toggleViewer()
+    else
+        print("Almanac: unknown command '" .. word .. "'. Type /almanac help for the list.")
     end
 end

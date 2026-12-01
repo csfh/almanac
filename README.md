@@ -1,6 +1,6 @@
 # Almanac
 
-Part of **Brassware**, our set of World of Warcraft addons (Almanac, Atelier, Halo, Swatch, Tally, Toaster). With the Brassware addon installed, this addon's minimap button goes in Brassware's one button.
+Part of **Brassware**, our set of World of Warcraft addons (Almanac, Atelier, Automaton, Halo, Swatch, Tally, Tether, Toaster). With the Brassware addon installed, this addon's minimap button goes in Brassware's one button.
 
 A World of Warcraft addon (Interface 16001, the Forever client) that writes a **full snapshot of your character** into
 its saved variables every session, so that agents, LLMs and other addons can read it and help you play.
@@ -62,6 +62,7 @@ day        "2026-11-24"                 the player's local day
 game       { version, build, buildDate, interface, locale, realm, region, addon }
 data       { <section> = table, ... }   see below
 errors     { <section> = "message" }    only present if a section failed; the rest is still there
+carriedForward { "<section>", ... }     only on a logout snapshot: sections that could not read every row, taken whole from the snapshot before
 elapsedMs  how long collecting took
 ```
 
@@ -78,7 +79,7 @@ restrictions ("secret values") are dropped, not guessed.
 | `equipment` | every worn item and equipped bag: slot, item ID, name, link, quality, item level, enchant ID, gem IDs, durability, broken; average item level |
 | `bags` | every bag (and keyring, reagent bag): name, size, free, every item: slot, item ID, name, link, count, quality, bound, lootable, item level (gear) |
 | `bank` | what the bank held **the last time its window was open**, with `at` (epoch). Absent if the bank was never opened |
-| `quests` | the whole quest log with zone header, level, objectives (have/need), tag, ready-to-turn-in, waypoint, tracked; `completed` (every completed quest ID, sorted), counts, max, watched, super-tracked. `hiddenByCollapse` is set if collapsed zones hid quests that could not be expanded |
+| `quests` | the whole quest log with zone header, level, objectives (have/need), tag, ready-to-turn-in, waypoint, tracked; `completed` (every completed quest ID, sorted), counts, max, watched, super-tracked. `hiddenByCollapse` is set if collapsed zones hid quests that could not be expanded. The logout snapshot never expands headers; a section that finds one collapsed is taken whole from the snapshot before (`carriedForward`), and only when there is none are the quests under it counted in `hiddenByCollapse` |
 | `spells` | the spellbook by line (General, class, professions): spell ID, name, rank, type (Spell, FutureSpell, Flyout...), passive, off-spec; pet spells |
 | `talents` | active spec, trait-tree config, every purchased node (node, entry, spell ID, name, rank/max), unspent points, saved configs, selected PvP talents |
 | `skills` | every skill line (professions, weapons, languages) with rank and max, and the profession list |
@@ -126,7 +127,7 @@ hides it or brings it back. The viewer only reads: it never takes a snapshot or 
 
 - The saved file grows with every snapshot; `settings.maxSnapshots` (default 12 per character, i.e. six sessions) prunes the oldest. A real snapshot is a few hundred KB (the completed-quest list, spellbook, bank and addon list are the big parts), and the game parses the whole file at every login, so raise the number with care.
 - It contains your macros, your party members' names and your bank and bags: treat the file as private.
-- Reading the quest log, reputations and currencies briefly expands collapsed headers and collapses them again.
+- Reading the quest log, reputations and currencies briefly expands collapsed headers and collapses them again. The logout snapshot leaves headers as they are. A quests, reputation or currencies section that finds a collapsed header takes that whole section from the snapshot before it (listed in `carriedForward`), so nothing disappears; if there is no earlier snapshot (`maxSnapshots = 1` prunes it, and a logout within 8 seconds of loading has none), what could be read is kept and quests under the header are counted in `hiddenByCollapse`.
 - Not captured: other characters' data that the game does not expose, quest rewards, trade skill materials, the guild
   roster and friend names (counts only).
 
@@ -137,10 +138,16 @@ per area), `Viewer.lua` (the window) and `Minimap.lua` (its button and `/almanac
 
 Offline checks, run from the repository root with `lua5.1 tools/<name>.lua`: `tools/test_played.lua` (which snapshot `/played` goes
 into), `tools/test_actions.lua` (the `actionbars` section), `tools/test_bags.lua` (the `bags` collector), `tools/test_character.lua` (the `character` section),
-`tools/test_equipment.lua` (the `equipment` section),
+`tools/test_equipment.lua` (the `equipment` section), `tools/test_group.lua` (the group in `Sections/World.lua`),
+`tools/test_logout.lua` (the logout snapshot), `tools/test_sections.lua` (the sections that read the game's lists),
 `tools/test_skills.lua` (the professions of the `skills` section), `tools/test_talents.lua` (the `talents` section) and
 `tools/test_viewer.lua` (the viewer window and the minimap button,
-against a stub game; `tools/world.lua` is the stub).
+against a stub game; `tools/world.lua` is the stub). To run them all, and the lint check:
+
+```
+for f in tools/test_*.lua; do lua5.1 "$f" || echo "FAILED $f"; done
+luacheck src --no-color
+```
 
 ## Installing
 

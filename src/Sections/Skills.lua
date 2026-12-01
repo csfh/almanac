@@ -42,10 +42,11 @@ end)
 -- Remember the recipes of the profession whose window just opened.
 local function rememberRecipes()
     local info = call("C_TradeSkillUI.GetBaseProfessionInfo")
-    if type(info) ~= "table" or not info.professionName then return end
+    if type(info) ~= "table" or type(info.professionName) ~= "string" or info.professionName == "" then return end
     local spells = call("C_TradeSkillUI.GetProfessionSpells", info.profession, info.professionID)
+    if type(spells) ~= "table" or #spells == 0 then return end -- not read (yet): what was remembered stays
     local recipes = {}
-    for _, spellID in ipairs(type(spells) == "table" and spells or {}) do
+    for _, spellID in ipairs(spells) do
         local spell = call("C_Spell.GetSpellInfo", spellID)
         recipes[#recipes + 1] = { spellID = spellID, name = type(spell) == "table" and spell.name or nil }
     end

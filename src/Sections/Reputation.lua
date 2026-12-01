@@ -1,5 +1,6 @@
 -- Section "reputation": every faction with its standing. Collapsed faction headers hide their children, so they are
--- expanded for the moment of reading and collapsed again afterwards.
+-- expanded for the moment of reading and collapsed again afterwards. At logout (Almanac.loggingOut, see Core.lua) they
+-- are left alone, so the factions under a collapsed header are missing from that snapshot.
 
 local _, Almanac = ...
 local call = Almanac.call
@@ -16,17 +17,25 @@ end
 Almanac.RegisterSection("reputation", function()
     if not Almanac.api("C_Reputation.GetFactionDataByIndex") then return nil end
 
+    -- Top down, one header at a time (not ExpandAllFactionHeaders): a collapsed header inside a collapsed one is only met
+    -- once its parent is open, and what was collapsed must be collapsed again afterwards.
     local collapsed = {}
-    for _, item in ipairs(factionList()) do
-        if item.data.isHeader and item.data.isCollapsed then collapsed[item.data.name] = true end
+    local expand = not Almanac.loggingOut and Almanac.api("C_Reputation.ExpandFactionHeader")
+    local index = 1
+    while expand and index <= (call("C_Reputation.GetNumFactions") or 0) and index <= 500 do
+        local data = call("C_Reputation.GetFactionDataByIndex", index)
+        if type(data) == "table" and data.isHeader and data.isCollapsed and not collapsed[data.name] then
+            collapsed[data.name] = true
+            pcall(expand, index)
+        end
+        index = index + 1
     end
-    local expandAll = Almanac.api("C_Reputation.ExpandAllFactionHeaders")
-    if next(collapsed) and expandAll then pcall(expandAll) end
 
     local ok, result = pcall(function()
         local factions, header = {}, nil
         for _, item in ipairs(factionList()) do
             local d = item.data
+            if Almanac.loggingOut and d.isHeader and d.isCollapsed then Almanac.MarkPartial("reputation") end
             if d.isHeader and not d.isHeaderWithRep then
                 header = d.name
             else
@@ -44,7 +53,7 @@ Almanac.RegisterSection("reputation", function()
     end)
 
     -- collapse back what was collapsed, bottom up so the indexes above stay put
-    if next(collapsed) and expandAll then
+    if next(collapsed) then
         local list = factionList()
         for i = #list, 1, -1 do
             if list[i].data.isHeader and collapsed[list[i].data.name] then

@@ -308,6 +308,20 @@ check(button.shown == true and not world.env.AlmanacDB.settings.minimap.hide, "/
 check(world.printed[#world.printed]:find("shown"), "and says so")
 check(world.named("AlmanacViewer").shown == false, "toggling the button leaves the viewer alone")
 
+local printedBefore = #world.printed
+slash("help")
+local helped = {}
+for i = printedBefore + 1, #world.printed do helped[#helped + 1] = world.printed[i] end
+check(#helped == 3 and helped[1]:find("^Almanac: /almanac opens the viewer%.") and helped[2]:find("/almanac minimap")
+    and helped[3]:find("/almanac help"), "/almanac help prints one line per command")
+check(world.named("AlmanacViewer").shown == false, "and does not open the viewer")
+slash("HELP")
+check(#world.printed == printedBefore + 6, "the word is not case sensitive")
+slash("bogus")
+check(world.printed[#world.printed] == "Almanac: unknown command 'bogus'. Type /almanac help for the list.",
+    "an unknown word is reported with the help hint")
+check(world.named("AlmanacViewer").shown == false, "and does not open the viewer")
+
 -- Saved: hidden stays hidden, the angle stays where it was left, Core.lua's setting stays
 local saved = W.boot({ snapshot = snapshot(), db = { settings = { maxSnapshots = 5, minimap = { hide = true, angle = 33 } } } }, addon)
 saved.boot()

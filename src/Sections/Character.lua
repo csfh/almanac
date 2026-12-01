@@ -35,8 +35,9 @@ Almanac.RegisterSection("character", function(caches)
     c.power = { type = powerType, token = powerToken, max = call("UnitPowerMax", "player") }
     c.health = { max = call("UnitHealthMax", "player") }
 
-    if call("UnitHonor", "player") then
-        c.honor = { current = call("UnitHonor", "player"), max = call("UnitHonorMax", "player"), level = call("UnitHonorLevel", "player") }
+    local honor = call("UnitHonor", "player")
+    if honor then
+        c.honor = { current = honor, max = call("UnitHonorMax", "player"), level = call("UnitHonorLevel", "player") }
     end
 
     local titleId = call("GetCurrentTitle")
