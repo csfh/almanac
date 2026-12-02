@@ -1,6 +1,6 @@
 # Almanac
 
-Part of **Brassware**, our set of World of Warcraft addons (Almanac, Atelier, Automaton, Halo, Swatch, Tally, Tether, Toaster). With the Brassware addon installed, this addon's minimap button goes in Brassware's one button.
+Part of **Brassware**, our set of World of Warcraft addons (Almanac, Atelier, Automaton, Garrison, Halo, Swatch, Tally, Tether, Toaster). With the Brassware addon installed, this addon's minimap button goes in Brassware's one button.
 
 A World of Warcraft addon (Interface 16001, the Forever client) that writes a **full snapshot of your character** into
 its saved variables every session, so that agents, LLMs and other addons can read it and help you play.
