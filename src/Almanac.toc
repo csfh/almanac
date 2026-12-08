@@ -1,0 +1,34 @@
+## Interface: 16001
+## Title: Almanac
+## Notes: Takes a full snapshot of your character (quests, gear, bags, spells, skills, reputations and more) into the saved variables each session, for agents and other addons to read, with a viewer of the latest snapshot.
+## Version: 0.6.0
+## IconTexture: Interface\AddOns\Almanac\Media\Almanac
+## AddonCompartmentFunc: Almanac_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: Almanac_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: Almanac_OnAddonCompartmentLeave
+## Dependencies: Swatch
+## SavedVariables: AlmanacDB
+## X-License: MIT
+
+Util.lua
+Core.lua
+Collapsed.lua
+
+Sections\Character.lua
+Sections\Equipment.lua
+Sections\Bags.lua
+Sections\Bank.lua
+Sections\Quests.lua
+Sections\Spells.lua
+Sections\Talents.lua
+Sections\Skills.lua
+Sections\Reputation.lua
+Sections\Currencies.lua
+Sections\Achievements.lua
+Sections\Auras.lua
+Sections\World.lua
+Sections\Actions.lua
+Sections\Collections.lua
+Sections\Addons.lua
+Viewer.lua
+Options.lua
