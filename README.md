@@ -172,6 +172,8 @@ for f in tools/test_*.lua; do lua5.1 "$f" || echo "FAILED $f"; done
 luacheck .
 ```
 
-## Licence
+## License
 
-MIT, see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Christoffer Hallas.
+
+If you send a pull request or other contribution, you agree to the [CLA](CLA.md).
